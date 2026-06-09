@@ -1,0 +1,40 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: personal-knowledge-rag-backend
+    env_file:
+      - .env
+    environment:
+      # Override .env defaults that are dev-only / wrong inside a container
+      APP_HOST: 0.0.0.0
+      DATA_DIR: /app/data
+      UPLOADS_DIR: /app/data/uploads
+      CHROMA_DIR: /app/data/chroma
+      EVALUATION_DIR: /app/data/evaluation
+      ASSETS_DIR: /app/assets
+    volumes:
+      - ./data:/app/data
+      - ./assets:/app/assets
+      - hf-cache:/app/.cache/huggingface
+    expose:
+      - "8000"
+    # Uncomment to reach the API directly from the host for debugging:
+    # ports:
+    #   - "8000:8000"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    image: personal-knowledge-rag-frontend
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
+volumes:
+  hf-cache:

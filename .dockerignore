@@ -1,0 +1,39 @@
+# Keep build context small and avoid leaking secrets/local state.
+
+# Secrets / local env
+.env
+
+# Python
+**/__pycache__/
+**/*.py[cod]
+backend/.venv/
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+
+# Node
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Local data & generated artifacts (mounted as volumes at runtime)
+data/uploads/*
+data/chroma/*
+data/evaluation/*
+data/*.log
+data/index_manifest.json
+
+# Docs, assets, screenshots, tooling
+docs/
+**/*.png
+frontend/.playwright-mcp/
+frontend/.superpowers/
+.claude/
+.git/
+.gitignore
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

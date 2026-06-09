@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+frontend/dist/
+frontend/.vite/
+*.tsbuildinfo
+
+# Environment
+.env
+
+# Local data & generated artifacts
+/data/uploads/*
+/data/chroma/*
+/data/evaluation/*
+!/data/uploads/.gitkeep
+!/data/chroma/.gitkeep
+!/data/evaluation/.gitkeep
+/data/*.log
+/data/index_manifest.json
+
+# Tooling / agent artifacts
+.claude/
+frontend/.playwright-mcp/
+frontend/.superpowers/
+frontend/.vite/
+
+# Generated docs / specs
+docs/superpowers/
+frontend/docs/
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
