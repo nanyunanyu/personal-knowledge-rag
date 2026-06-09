@@ -58,3 +58,15 @@ class RetrievedChunk(BaseModel):
 class RetrievalResponse(BaseModel):
     query: str
     items: list[RetrievedChunk]
+
+
+class ChatRequest(BaseModel):
+    query: str
+    top_k: int = Field(default=5, ge=1, le=20)
+    source_type: str | None = None
+
+
+class ChatResponse(BaseModel):
+    query: str
+    answer: str
+    citations: list[RetrievedChunk]

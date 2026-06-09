@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChartNoAxesColumn, FileText, MessageSquareText, Moon, Search, Settings, Sun } from "lucide-react";
+import { ChartNoAxesColumn, FileText, MessageSquareText, Moon, Search, Settings, ShieldCheck, Sun } from "lucide-react";
 
 import { getIndexStatus, listDocuments } from "../../api/client";
+import { useAuthStore } from "../../stores/authStore";
 import { ChatPage } from "../../pages/ChatPage";
+import { AdminPage } from "../../pages/AdminPage";
 import { DocumentsPage } from "../../pages/DocumentsPage";
 import { EvaluationPage } from "../../pages/EvaluationPage";
 import { RetrievalDebugPage } from "../../pages/RetrievalDebugPage";
@@ -25,7 +27,8 @@ const navIcons = {
   documents: FileText,
   retrieval: Search,
   evaluation: ChartNoAxesColumn,
-  settings: Settings
+  settings: Settings,
+  admin: ShieldCheck
 } as const;
 
 function readStoredLanguage(): Language {
@@ -48,10 +51,16 @@ function readStoredTheme(): ThemeMode {
   }
 }
 
+function readInitialPage(): PageKey {
+  if (typeof window === "undefined") return "chat";
+  return window.location.pathname.replace(/\/+$/, "") === "/admin" ? "admin" : "chat";
+}
+
 export function AppShell() {
-  const [activePage, setActivePage] = useState<PageKey>("chat");
+  const [activePage, setActivePage] = useState<PageKey>(readInitialPage);
   const [language, setLanguage] = useState<Language>(readStoredLanguage);
   const [theme, setTheme] = useState<ThemeMode>(readStoredTheme);
+  const isLoggedIn = useAuthStore((state) => state.isLoggedIn);
   const statusQuery = useQuery({ queryKey: ["index-status"], queryFn: getIndexStatus, retry: 1 });
   const documentsQuery = useQuery({ queryKey: ["documents"], queryFn: listDocuments, retry: 1 });
 
@@ -80,11 +89,40 @@ export function AppShell() {
     }
   }, [theme]);
 
+  // Keep the browser URL in sync. While signed in as admin — or while sitting on the
+  // admin login page — the path stays /admin regardless of which panel is shown, so
+  // navigating the sidebar never drops the admin session. Logging out returns to "/".
+  useEffect(() => {
+    const targetPath = activePage === "admin" || isLoggedIn ? "/admin" : "/";
+    if (window.location.pathname.replace(/\/+$/, "") !== targetPath.replace(/\/+$/, "")) {
+      window.history.pushState(null, "", targetPath);
+    }
+  }, [activePage, isLoggedIn]);
+
+  // On logout (a transition from signed-in to signed-out), leave the admin dashboard
+  // so the user lands back on a normal page. Visiting /admin while never logged in must
+  // still show the login form, so we only react to the true->false transition.
+  const wasLoggedIn = useRef(isLoggedIn);
+  useEffect(() => {
+    if (wasLoggedIn.current && !isLoggedIn && activePage === "admin") {
+      setActivePage("chat");
+    }
+    wasLoggedIn.current = isLoggedIn;
+  }, [isLoggedIn, activePage]);
+
+  useEffect(() => {
+    const onPopState = () => setActivePage(readInitialPage());
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
   const content = useMemo(() => {
     if (activePage === "chat") return <ChatPage copy={copy.chat} />;
     if (activePage === "documents") return <DocumentsPage copy={copy.documents} language={language} />;
     if (activePage === "retrieval") return <RetrievalDebugPage copy={copy.retrieval} language={language} />;
     if (activePage === "evaluation") return <EvaluationPage copy={copy.evaluation} />;
+    if (activePage === "admin")
+      return <AdminPage copy={copy.admin} documentsCopy={copy.documents} language={language} />;
     return <SettingsPanel copy={copy.settings} />;
   }, [activePage, copy, language]);
 
@@ -102,7 +140,7 @@ export function AppShell() {
         </div>
 
         <nav className="nav-list">
-          {pageOrder.map((key) => {
+          {(isLoggedIn ? [...pageOrder, "admin" as PageKey] : pageOrder).map((key) => {
             const Icon = navIcons[key];
             const item = copy.pages[key];
             return (

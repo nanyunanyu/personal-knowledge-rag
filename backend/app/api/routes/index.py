@@ -1,5 +1,6 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
+from app.core.auth import require_admin
 from app.indexing.service import build_index, get_index_status
 from app.models.documents import IndexBuildResponse, IndexStatusResponse
 
@@ -12,10 +13,10 @@ def read_index_status() -> IndexStatusResponse:
 
 
 @router.post("/build", response_model=IndexBuildResponse)
-def build_incremental_index() -> IndexBuildResponse:
+def build_incremental_index(_admin: str = Depends(require_admin)) -> IndexBuildResponse:
     return build_index(force_rebuild=False)
 
 
 @router.post("/reset", response_model=IndexBuildResponse)
-def rebuild_index() -> IndexBuildResponse:
+def rebuild_index(_admin: str = Depends(require_admin)) -> IndexBuildResponse:
     return build_index(force_rebuild=True)

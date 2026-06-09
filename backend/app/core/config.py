@@ -49,6 +49,10 @@ class Settings(BaseSettings):
     def anthropic_model(self) -> str:
         return self.model
 
+    admin_username: str = "admin"
+    admin_password: str = ""
+    jwt_secret_key: str = "change-me-in-production"
+
     chunk_size: int = 800
     chunk_overlap: int = 100
     retriever_k: int = 5

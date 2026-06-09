@@ -1,9 +1,10 @@
 export type Language = "zh" | "en";
 export type ThemeMode = "light" | "dark";
-export type PageKey = "chat" | "documents" | "retrieval" | "evaluation" | "settings";
+export type PageKey = "chat" | "documents" | "retrieval" | "evaluation" | "settings" | "admin";
 
 export const LANGUAGE_STORAGE_KEY = "knowledge-rag-language";
 export const THEME_STORAGE_KEY = "knowledge-rag-theme";
+export const CHAT_HISTORY_STORAGE_KEY = "knowledge-rag-chat-history";
 
 export const pageOrder: PageKey[] = ["chat", "documents", "retrieval", "evaluation", "settings"];
 
@@ -62,6 +63,12 @@ export const appCopy = {
         navDescription: "运行配置概览",
         title: "设置",
         subtitle: "MVP 阶段只读展示当前运行配置。"
+      },
+      admin: {
+        navLabel: "管理",
+        navDescription: "管理员操作",
+        title: "管理后台",
+        subtitle: "上传文档、构建索引、删除文件。仅管理员可访问。"
       }
     },
     topbar: {
@@ -78,14 +85,26 @@ export const appCopy = {
     },
     chat: {
       eyebrow: "问答 / 证据回答",
-      title: "问答链路将在检索调试稳定后接入",
-      description: "当前实现优先完成文档入库和检索调试。问答页面会使用同一套引用数据结构，因此回答不会脱离来源证据。",
+      title: "围绕已索引知识库提问",
+      description: "在下方输入问题，回答会基于检索到的来源证据生成，并附带引用。",
       composerInputLabel: "问答消息输入框",
       composerPlaceholder: "从知识库中提问...",
       send: "发送",
+      youLabel: "我",
+      answerLabel: "回答",
+      thinking: "正在检索并生成回答...",
+      error: "回答生成失败。请确认后端已启动、索引已构建且 LLM 配置可用。",
+      historyEyebrow: "历史",
+      historyTitle: "对话记录",
+      newChat: "新对话",
+      emptyHistory: "还没有历史对话。提问后会自动保存在本浏览器。",
+      untitled: "未命名对话",
+      deleteConversation: "删除这条对话记录",
+      clearHistory: "清空全部",
+      confirmClear: "确定清空全部本地对话记录吗？此操作不可恢复。",
       sourcesEyebrow: "来源",
       sourcesTitle: "引用来源",
-      sourcesDescription: "问答接入后，这里会展示 PDF 页码、Markdown 标题和 chunk 片段。"
+      sourcesDescription: "提问后，这里会展示回答所引用的 PDF 页码、Markdown 标题和 chunk 片段。"
     },
     documents: {
       metrics: {
@@ -173,6 +192,20 @@ export const appCopy = {
       retrieverK: "检索 K",
       chunk: "切块",
       vectorStore: "向量库"
+    },
+    admin: {
+      loginEyebrow: "管理员",
+      loginTitle: "管理员登录",
+      loginDescription: "请输入管理员账号和密码以管理文档与索引。",
+      usernameLabel: "用户名",
+      usernamePlaceholder: "用户名",
+      passwordLabel: "密码",
+      passwordPlaceholder: "密码",
+      loginButton: "登录",
+      loggingIn: "登录中...",
+      loginError: "账号或密码错误，请重试。",
+      logoutButton: "退出登录",
+      sessionNote: "已登录为管理员。会话令牌仅保存在本浏览器标签页，关闭后失效。"
     }
   },
   en: {
@@ -224,6 +257,12 @@ export const appCopy = {
         navDescription: "Runtime config",
         title: "Settings",
         subtitle: "Read-only runtime configuration summary for the MVP."
+      },
+      admin: {
+        navLabel: "Admin",
+        navDescription: "Administrator actions",
+        title: "Admin Console",
+        subtitle: "Upload documents, build the index, and delete files. Admin only."
       }
     },
     topbar: {
@@ -240,14 +279,26 @@ export const appCopy = {
     },
     chat: {
       eyebrow: "Chat / Grounded answer",
-      title: "The chat pipeline will connect after retrieval debug stabilizes",
-      description: "The current implementation prioritizes document intake and retrieval debugging. Chat will reuse the same citation data shape so answers stay anchored to source evidence.",
+      title: "Ask questions against your indexed knowledge base",
+      description: "Type a question below. Answers are generated from retrieved source evidence and include citations.",
       composerInputLabel: "Chat message input",
       composerPlaceholder: "Ask from the knowledge base...",
       send: "Send",
+      youLabel: "You",
+      answerLabel: "Answer",
+      thinking: "Retrieving evidence and generating an answer...",
+      error: "Answer generation failed. Confirm the backend is running, the index is built, and the LLM is configured.",
+      historyEyebrow: "History",
+      historyTitle: "Conversations",
+      newChat: "New chat",
+      emptyHistory: "No conversations yet. They are saved in this browser after you ask.",
+      untitled: "Untitled conversation",
+      deleteConversation: "Delete this conversation",
+      clearHistory: "Clear all",
+      confirmClear: "Clear all local conversation history? This cannot be undone.",
       sourcesEyebrow: "Sources",
       sourcesTitle: "Citation sources",
-      sourcesDescription: "After chat is connected, this rail will show PDF pages, Markdown headings, and chunk snippets."
+      sourcesDescription: "After you ask, this rail shows the PDF pages, Markdown headings, and chunk snippets the answer cites."
     },
     documents: {
       metrics: {
@@ -335,6 +386,20 @@ export const appCopy = {
       retrieverK: "Retriever K",
       chunk: "Chunk",
       vectorStore: "Vector store"
+    },
+    admin: {
+      loginEyebrow: "Administrator",
+      loginTitle: "Admin sign in",
+      loginDescription: "Enter the administrator username and password to manage documents and the index.",
+      usernameLabel: "Username",
+      usernamePlaceholder: "Username",
+      passwordLabel: "Password",
+      passwordPlaceholder: "Password",
+      loginButton: "Sign in",
+      loggingIn: "Signing in...",
+      loginError: "Invalid username or password. Please try again.",
+      logoutButton: "Sign out",
+      sessionNote: "Signed in as admin. The session token lives only in this browser tab and clears when it closes."
     }
   }
 } as const;
@@ -346,3 +411,4 @@ export type RetrievalCopy = AppCopy["retrieval"];
 export type EvaluationCopy = AppCopy["evaluation"];
 export type HealthCopy = AppCopy["health"];
 export type SettingsCopy = AppCopy["settings"];
+export type AdminCopy = AppCopy["admin"];

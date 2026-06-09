@@ -1,15 +1,7 @@
-import { ChangeEvent, useMemo, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileUp, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
+import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 
-import {
-  buildIndex,
-  deleteDocument,
-  getIndexStatus,
-  listDocuments,
-  resetIndex,
-  uploadDocument
-} from "../api/client";
+import { getIndexStatus, listDocuments } from "../api/client";
 import type { DocumentsCopy, Language } from "../uiCopy";
 
 function formatBytes(value: number) {
@@ -28,50 +20,12 @@ function formatDate(seconds: number, language: Language) {
 }
 
 export function DocumentsPage({ copy, language }: { copy: DocumentsCopy; language: Language }) {
-  const queryClient = useQueryClient();
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-
   const documentsQuery = useQuery({ queryKey: ["documents"], queryFn: listDocuments });
   const statusQuery = useQuery({ queryKey: ["index-status"], queryFn: getIndexStatus });
-
-  const invalidate = () => {
-    void queryClient.invalidateQueries({ queryKey: ["documents"] });
-    void queryClient.invalidateQueries({ queryKey: ["index-status"] });
-  };
-
-  const uploadMutation = useMutation({
-    mutationFn: uploadDocument,
-    onSuccess: () => {
-      setSelectedFile(null);
-      if (fileInputRef.current) fileInputRef.current.value = "";
-      invalidate();
-    }
-  });
-
-  const buildMutation = useMutation({ mutationFn: buildIndex, onSuccess: invalidate });
-  const resetMutation = useMutation({ mutationFn: resetIndex, onSuccess: invalidate });
-  const deleteMutation = useMutation({ mutationFn: deleteDocument, onSuccess: invalidate });
 
   const documents = documentsQuery.data?.documents ?? [];
   const status = statusQuery.data;
   const indexedCount = useMemo(() => documents.filter((document) => document.indexed).length, [documents]);
-
-  const isBusy = uploadMutation.isPending || buildMutation.isPending || resetMutation.isPending || deleteMutation.isPending;
-
-  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    setSelectedFile(event.target.files?.[0] ?? null);
-  }
-
-  function handleUpload() {
-    if (selectedFile) uploadMutation.mutate(selectedFile);
-  }
-
-  function handleReset() {
-    if (window.confirm(copy.confirmations.reset)) {
-      resetMutation.mutate();
-    }
-  }
 
   return (
     <section className="page-stack">
@@ -95,38 +49,9 @@ export function DocumentsPage({ copy, language }: { copy: DocumentsCopy; languag
         </article>
       </div>
 
-      <div className="surface document-command">
-        <div>
-          <p className="eyebrow">{copy.command.eyebrow}</p>
-          <h2>{copy.command.title}</h2>
-          <p className="muted">{copy.command.description}</p>
-        </div>
-        <div className="command-actions">
-          <label className="file-picker">
-            <FileUp size={16} aria-hidden="true" />
-            <span>{selectedFile ? selectedFile.name : copy.command.chooseFile}</span>
-            <input ref={fileInputRef} accept=".pdf,.md,.markdown,.txt" type="file" onChange={handleFileChange} />
-          </label>
-          <button className="button primary" disabled={!selectedFile || uploadMutation.isPending} onClick={handleUpload}>
-            {copy.command.upload}
-          </button>
-          <button className="button" disabled={isBusy} onClick={() => buildMutation.mutate()}>
-            <RefreshCw size={16} aria-hidden="true" />
-            {copy.command.indexChanged}
-          </button>
-          <button className="button danger" disabled={isBusy} onClick={handleReset}>
-            <RotateCcw size={16} aria-hidden="true" />
-            {copy.command.rebuild}
-          </button>
-        </div>
-      </div>
-
-      {(documentsQuery.isError ||
-        statusQuery.isError ||
-        uploadMutation.isError ||
-        buildMutation.isError ||
-        resetMutation.isError ||
-        deleteMutation.isError) && <div className="alert danger">{copy.alerts.operationFailed}</div>}
+      {(documentsQuery.isError || statusQuery.isError) && (
+        <div className="alert danger">{copy.alerts.operationFailed}</div>
+      )}
 
       <div className="surface table-surface">
         <div className="panel-heading">
@@ -150,7 +75,6 @@ export function DocumentsPage({ copy, language }: { copy: DocumentsCopy; languag
                   <th>{copy.table.status}</th>
                   <th>{copy.table.chunks}</th>
                   <th>{copy.table.updated}</th>
-                  <th>{copy.table.action}</th>
                 </tr>
               </thead>
               <tbody>
@@ -170,25 +94,6 @@ export function DocumentsPage({ copy, language }: { copy: DocumentsCopy; languag
                     </td>
                     <td>{document.chunk_count}</td>
                     <td>{formatDate(document.modified_at, language)}</td>
-                    <td>
-                      <button
-                        className="icon-button"
-                        title={copy.actions.deleteTitle}
-                        type="button"
-                        disabled={deleteMutation.isPending}
-                        onClick={() => {
-                          if (
-                            window.confirm(
-                              `${copy.confirmations.deletePrefix}${document.source_name}${copy.confirmations.deleteSuffix}`
-                            )
-                          ) {
-                            deleteMutation.mutate(document.document_id);
-                          }
-                        }}
-                      >
-                        <Trash2 size={15} aria-hidden="true" />
-                      </button>
-                    </td>
                   </tr>
                 ))}
               </tbody>

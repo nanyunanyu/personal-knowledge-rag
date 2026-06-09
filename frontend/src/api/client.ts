@@ -1,3 +1,5 @@
+import { useAuthStore } from "../stores/authStore";
+
 export type HealthResponse = {
   status: string;
   app: string;
@@ -59,8 +61,34 @@ export type RetrievalResponse = {
   items: RetrievedChunk[];
 };
 
+export type ChatRequest = {
+  query: string;
+  top_k: number;
+  source_type?: string;
+};
+
+export type ChatResponse = {
+  query: string;
+  answer: string;
+  citations: RetrievedChunk[];
+};
+
+export type LoginResponse = {
+  access_token: string;
+  token_type: string;
+};
+
 async function requestJson<T>(input: RequestInfo | URL, init?: RequestInit): Promise<T> {
-  const response = await fetch(input, init);
+  const token = useAuthStore.getState().token;
+  const headers = new Headers(init?.headers);
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+
+  const response = await fetch(input, { ...init, headers });
+
+  if (response.status === 401) {
+    // Token missing/expired/invalid: drop it so the UI falls back to the login form.
+    useAuthStore.getState().logout();
+  }
 
   if (!response.ok) {
     const message = await response.text();
@@ -68,6 +96,14 @@ async function requestJson<T>(input: RequestInfo | URL, init?: RequestInit): Pro
   }
 
   return response.json() as Promise<T>;
+}
+
+export function loginAdmin(username: string, password: string): Promise<LoginResponse> {
+  return requestJson<LoginResponse>("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password })
+  });
 }
 
 export function getHealth(): Promise<HealthResponse> {
@@ -108,6 +144,14 @@ export function deleteDocument(documentId: string): Promise<{ status: string; do
 
 export function searchRetrieval(request: RetrievalRequest): Promise<RetrievalResponse> {
   return requestJson<RetrievalResponse>("/api/retrieval/search", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request)
+  });
+}
+
+export function askChat(request: ChatRequest): Promise<ChatResponse> {
+  return requestJson<ChatResponse>("/api/chat/ask", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request)

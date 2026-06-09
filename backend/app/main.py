@@ -1,7 +1,14 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import documents_router, health_router, index_router, retrieval_router
+from app.api.routes import (
+    auth_router,
+    chat_router,
+    documents_router,
+    health_router,
+    index_router,
+    retrieval_router,
+)
 from app.core.config import settings
 
 
@@ -17,9 +24,11 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(health_router, prefix="/api")
+    app.include_router(auth_router, prefix="/api")
     app.include_router(documents_router, prefix="/api")
     app.include_router(index_router, prefix="/api")
     app.include_router(retrieval_router, prefix="/api")
+    app.include_router(chat_router, prefix="/api")
     return app
 
 
