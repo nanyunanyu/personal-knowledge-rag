@@ -1,4 +1,4 @@
-import { ChangeEvent, FormEvent, useMemo, useRef, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileUp, LogOut, RefreshCw, RotateCcw, ShieldCheck, Trash2 } from "lucide-react";
 
@@ -11,8 +11,23 @@ import {
   resetIndex,
   uploadDocument
 } from "../api/client";
+import type { IndexBuildResponse } from "../api/client";
 import { useAuthStore } from "../stores/authStore";
 import type { AdminCopy, DocumentsCopy, Language } from "../uiCopy";
+
+type PendingUploadStatus = "pending" | "uploading" | "success" | "error";
+
+type PendingUpload = {
+  id: string;
+  file: File;
+  checked: boolean;
+  status: PendingUploadStatus;
+  error?: string;
+};
+
+const RETRYABLE_INDEX_ERROR_PATTERN =
+  /(connection|network|timeout|timed out|temporarily unavailable|econn|enotfound|eai_again|failed to fetch|连接|网络|超时)/i;
+const INDEX_RETRY_DELAY_MS = 30_000;
 
 function formatBytes(value: number) {
   if (value < 1024) return `${value} B`;
@@ -27,6 +42,25 @@ function formatDate(seconds: number, language: Language) {
     hour: "2-digit",
     minute: "2-digit"
   }).format(new Date(seconds * 1000));
+}
+
+function uploadIdFor(file: File) {
+  return `${file.name}-${file.size}-${file.lastModified}`;
+}
+
+function formatError(error: unknown) {
+  if (error instanceof Error) return error.message;
+  return String(error);
+}
+
+function uploadStatusClass(status: PendingUploadStatus) {
+  if (status === "success") return "pill success";
+  if (status === "error") return "pill danger";
+  return "pill muted-pill";
+}
+
+function hasRetryableIndexErrors(response: IndexBuildResponse) {
+  return response.errors.some((error) => RETRYABLE_INDEX_ERROR_PATTERN.test(error));
 }
 
 export function AdminPage({
@@ -121,7 +155,8 @@ function AdminDashboard({
   const queryClient = useQueryClient();
   const logout = useAuthStore((state) => state.logout);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [pendingUploads, setPendingUploads] = useState<PendingUpload[]>([]);
+  const [pendingIndexRetry, setPendingIndexRetry] = useState(false);
 
   const documentsQuery = useQuery({ queryKey: ["documents"], queryFn: listDocuments });
   const statusQuery = useQuery({ queryKey: ["index-status"], queryFn: getIndexStatus });
@@ -131,32 +166,128 @@ function AdminDashboard({
     void queryClient.invalidateQueries({ queryKey: ["index-status"] });
   };
 
-  const uploadMutation = useMutation({
-    mutationFn: uploadDocument,
-    onSuccess: () => {
-      setSelectedFile(null);
-      if (fileInputRef.current) fileInputRef.current.value = "";
+  const uploadMutation = useMutation({ mutationFn: uploadDocument });
+  const buildMutation = useMutation({
+    mutationFn: buildIndex,
+    onSuccess: (data) => {
+      setPendingIndexRetry(hasRetryableIndexErrors(data));
       invalidate();
+    },
+    onError: () => {
+      setPendingIndexRetry(true);
     }
   });
-
-  const buildMutation = useMutation({ mutationFn: buildIndex, onSuccess: invalidate });
   const resetMutation = useMutation({ mutationFn: resetIndex, onSuccess: invalidate });
   const deleteMutation = useMutation({ mutationFn: deleteDocument, onSuccess: invalidate });
 
   const documents = documentsQuery.data?.documents ?? [];
   const status = statusQuery.data;
   const indexedCount = useMemo(() => documents.filter((document) => document.indexed).length, [documents]);
+  const checkedUploadCount = useMemo(() => pendingUploads.filter((item) => item.checked).length, [pendingUploads]);
+  const uploadableCheckedCount = useMemo(
+    () => pendingUploads.filter((item) => item.checked && item.status !== "success" && item.status !== "uploading").length,
+    [pendingUploads]
+  );
+  const completedUploadCount = useMemo(
+    () => pendingUploads.filter((item) => item.status === "success").length,
+    [pendingUploads]
+  );
+  const isUploadingFiles = pendingUploads.some((item) => item.status === "uploading");
 
-  const isBusy =
-    uploadMutation.isPending || buildMutation.isPending || resetMutation.isPending || deleteMutation.isPending;
+  const isBusy = isUploadingFiles || buildMutation.isPending || resetMutation.isPending || deleteMutation.isPending;
+
+  useEffect(() => {
+    function retryIndexBuild() {
+      if (!pendingIndexRetry || buildMutation.isPending || !window.navigator.onLine) return;
+      buildMutation.reset();
+      buildMutation.mutate();
+    }
+
+    const retryTimer = window.setTimeout(retryIndexBuild, INDEX_RETRY_DELAY_MS);
+    window.addEventListener("online", retryIndexBuild);
+    return () => {
+      window.clearTimeout(retryTimer);
+      window.removeEventListener("online", retryIndexBuild);
+    };
+  }, [buildMutation, pendingIndexRetry]);
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    setSelectedFile(event.target.files?.[0] ?? null);
+    const files = Array.from(event.target.files ?? []);
+    if (!files.length) return;
+
+    setPendingUploads((current) => {
+      const existingIds = new Set(current.map((item) => item.id));
+      const additions = files
+        .map((file) => ({
+          id: uploadIdFor(file),
+          file,
+          checked: true,
+          status: "pending" as const
+        }))
+        .filter((item) => !existingIds.has(item.id));
+      return additions.length ? [...current, ...additions] : current;
+    });
+
+    event.currentTarget.value = "";
   }
 
-  function handleUpload() {
-    if (selectedFile) uploadMutation.mutate(selectedFile);
+  function togglePendingUpload(id: string) {
+    if (isUploadingFiles) return;
+    setPendingUploads((current) =>
+      current.map((item) => (item.id === id ? { ...item, checked: !item.checked } : item))
+    );
+  }
+
+  function removePendingUpload(id: string) {
+    if (isUploadingFiles) return;
+    setPendingUploads((current) => current.filter((item) => item.id !== id));
+  }
+
+  function clearCompletedUploads() {
+    if (isUploadingFiles) return;
+    setPendingUploads((current) => current.filter((item) => item.status !== "success"));
+  }
+
+  async function handleUpload() {
+    const itemsToUpload = pendingUploads.filter(
+      (item) => item.checked && item.status !== "success" && item.status !== "uploading"
+    );
+    if (!itemsToUpload.length || isBusy) return;
+
+    uploadMutation.reset();
+    let uploadedAny = false;
+
+    for (const item of itemsToUpload) {
+      setPendingUploads((current) =>
+        current.map((pending) =>
+          pending.id === item.id ? { ...pending, status: "uploading", error: undefined } : pending
+        )
+      );
+
+      try {
+        await uploadMutation.mutateAsync(item.file);
+        uploadedAny = true;
+        setPendingUploads((current) =>
+          current.map((pending) =>
+            pending.id === item.id ? { ...pending, checked: false, status: "success", error: undefined } : pending
+          )
+        );
+      } catch (error) {
+        setPendingUploads((current) =>
+          current.map((pending) =>
+            pending.id === item.id ? { ...pending, status: "error", error: formatError(error) } : pending
+          )
+        );
+      }
+    }
+
+    if (uploadedAny) invalidate();
+  }
+
+  function handleBuildIndex() {
+    setPendingIndexRetry(false);
+    buildMutation.reset();
+    buildMutation.mutate();
   }
 
   function handleReset() {
@@ -207,17 +338,23 @@ function AdminDashboard({
         <div className="command-actions">
           <label className="file-picker">
             <FileUp size={16} aria-hidden="true" />
-            <span>{selectedFile ? selectedFile.name : documentsCopy.command.chooseFile}</span>
-            <input ref={fileInputRef} accept=".pdf,.md,.markdown,.txt" type="file" onChange={handleFileChange} />
+            <span>{documentsCopy.command.chooseFile}</span>
+            <input
+              ref={fileInputRef}
+              accept=".pdf,.md,.markdown,.txt"
+              multiple
+              type="file"
+              onChange={handleFileChange}
+            />
           </label>
           <button
             className="button primary"
-            disabled={!selectedFile || uploadMutation.isPending}
+            disabled={!uploadableCheckedCount || isBusy}
             onClick={handleUpload}
           >
-            {documentsCopy.command.upload}
+            {isUploadingFiles ? documentsCopy.uploadQueue.status.uploading : documentsCopy.command.upload}
           </button>
-          <button className="button" disabled={isBusy} onClick={() => buildMutation.mutate()}>
+          <button className="button" disabled={isBusy} onClick={handleBuildIndex}>
             <RefreshCw size={16} aria-hidden="true" />
             {documentsCopy.command.indexChanged}
           </button>
@@ -226,11 +363,62 @@ function AdminDashboard({
             {documentsCopy.command.rebuild}
           </button>
         </div>
+
+        {pendingUploads.length > 0 ? (
+          <div className="upload-queue">
+            <div className="upload-queue-heading">
+              <div>
+                <strong>{documentsCopy.uploadQueue.title}</strong>
+                <small>
+                  {checkedUploadCount} / {pendingUploads.length} {documentsCopy.uploadQueue.checked}
+                </small>
+              </div>
+              <button
+                className="link-button"
+                type="button"
+                disabled={!completedUploadCount || isUploadingFiles}
+                onClick={clearCompletedUploads}
+              >
+                {documentsCopy.uploadQueue.clearCompleted}
+              </button>
+            </div>
+            <div className="upload-queue-list">
+              {pendingUploads.map((item) => (
+                <div className={`upload-queue-row ${item.status}`} key={item.id}>
+                  <label className="upload-check">
+                    <input
+                      type="checkbox"
+                      checked={item.checked}
+                      disabled={isUploadingFiles}
+                      onChange={() => togglePendingUpload(item.id)}
+                    />
+                  </label>
+                  <div className="upload-file">
+                    <strong>{item.file.name}</strong>
+                    <small>{formatBytes(item.file.size)}</small>
+                    {item.error ? <em>{item.error}</em> : null}
+                  </div>
+                  <span className={uploadStatusClass(item.status)}>{documentsCopy.uploadQueue.status[item.status]}</span>
+                  <button
+                    className="icon-button"
+                    title={documentsCopy.uploadQueue.removeTitle}
+                    type="button"
+                    disabled={isUploadingFiles}
+                    onClick={() => removePendingUpload(item.id)}
+                  >
+                    <Trash2 size={15} aria-hidden="true" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
       </div>
+
+      {pendingIndexRetry ? <div className="alert">{documentsCopy.alerts.retryWhenOnline}</div> : null}
 
       {(documentsQuery.isError ||
         statusQuery.isError ||
-        uploadMutation.isError ||
         buildMutation.isError ||
         resetMutation.isError ||
         deleteMutation.isError) && <div className="alert danger">{documentsCopy.alerts.operationFailed}</div>}

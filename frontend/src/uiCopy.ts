@@ -125,7 +125,20 @@ export const appCopy = {
         rebuild: "重建"
       },
       alerts: {
-        operationFailed: "操作失败。请确认后端已启动，并检查终端日志。"
+        operationFailed: "操作失败。请确认后端已启动，并检查终端日志。",
+        retryWhenOnline: "索引构建失败，网络恢复后将自动重试。你也可以重新点击「索引变更」。"
+      },
+      uploadQueue: {
+        title: "待上传文件",
+        checked: "已勾选",
+        clearCompleted: "清除已完成",
+        removeTitle: "从待上传列表移除",
+        status: {
+          pending: "待上传",
+          uploading: "上传中",
+          success: "已上传",
+          error: "失败"
+        }
       },
       inventory: {
         eyebrow: "清单",
@@ -319,7 +332,20 @@ export const appCopy = {
         rebuild: "Rebuild"
       },
       alerts: {
-        operationFailed: "Operation failed. Confirm the backend is running and check the terminal logs."
+        operationFailed: "Operation failed. Confirm the backend is running and check the terminal logs.",
+        retryWhenOnline: "Index build failed. It will retry automatically when the network returns. You can also click \"Index changed\" again."
+      },
+      uploadQueue: {
+        title: "Pending uploads",
+        checked: "checked",
+        clearCompleted: "Clear completed",
+        removeTitle: "Remove from pending uploads",
+        status: {
+          pending: "Pending",
+          uploading: "Uploading",
+          success: "Uploaded",
+          error: "Failed"
+        }
       },
       inventory: {
         eyebrow: "Inventory",

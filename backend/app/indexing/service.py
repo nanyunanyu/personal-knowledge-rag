@@ -128,10 +128,22 @@ def build_index(force_rebuild: bool = False) -> IndexBuildResponse:
     manifest = IndexManifest(manifest_path())
     vector_store = get_vector_store()
     embedding_service = get_embedding_service()
+    active_embedding_identity = embedding_service.identity
 
-    if force_rebuild:
-        old_ids = [chunk_id for entry in manifest.documents.values() for chunk_id in entry.get("chunk_ids", [])]
-        vector_store.delete_ids(old_ids)
+    def embedding_config_matches(entry: dict[str, Any]) -> bool:
+        if entry.get("embedding_identity") == active_embedding_identity:
+            return True
+        return (
+            entry.get("embedding_identity") is None
+            and embedding_service.provider == "sentence_transformers"
+            and entry.get("embedding_model") == settings.embedding_model
+        )
+
+    needs_model_reset = any(
+        not embedding_config_matches(entry) for entry in manifest.documents.values()
+    )
+    if force_rebuild or needs_model_reset:
+        vector_store.reset()
         manifest.data = {"version": 1, "documents": {}}
 
     scanned_paths = discover_documents()
@@ -150,7 +162,12 @@ def build_index(force_rebuild: bool = False) -> IndexBuildResponse:
         rel_path = relative_to_project(path)
         file_hash = hash_file(path)
         previous = manifest.get(rel_path)
-        if previous and previous.get("file_hash") == file_hash and previous.get("embedding_model") == settings.embedding_model:
+        if (
+            previous
+            and not previous.get("error")
+            and previous.get("file_hash") == file_hash
+            and embedding_config_matches(previous)
+        ):
             skipped += 1
             continue
 
@@ -182,6 +199,9 @@ def build_index(force_rebuild: bool = False) -> IndexBuildResponse:
                         "file_hash": file_hash,
                         "content_hash": content_hash,
                         "embedding_model": settings.embedding_model,
+                        "embedding_provider": embedding_service.provider,
+                        "embedding_identity": active_embedding_identity,
+                        "embedding_dimensions": embedding_service.dimensions or 0,
                     }
                     chunk_rows.append({"id": chunk_id, "text": chunk.text, "metadata": metadata})
                     global_chunk_index += 1
@@ -205,6 +225,9 @@ def build_index(force_rebuild: bool = False) -> IndexBuildResponse:
                     "chunk_ids": [row["id"] for row in chunk_rows],
                     "chunk_count": len(chunk_rows),
                     "embedding_model": settings.embedding_model,
+                    "embedding_provider": embedding_service.provider,
+                    "embedding_identity": active_embedding_identity,
+                    "embedding_dimensions": embedding_service.dimensions or 0,
                     "chunk_size": settings.chunk_size,
                     "chunk_overlap": settings.chunk_overlap,
                     "error": None,
@@ -220,6 +243,9 @@ def build_index(force_rebuild: bool = False) -> IndexBuildResponse:
                     "chunk_ids": old_ids,
                     "chunk_count": len(old_ids),
                     "embedding_model": settings.embedding_model,
+                    "embedding_provider": embedding_service.provider,
+                    "embedding_identity": active_embedding_identity,
+                    "embedding_dimensions": embedding_service.dimensions or 0,
                     "error": str(exc),
                 },
             )

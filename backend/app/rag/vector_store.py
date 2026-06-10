@@ -2,13 +2,15 @@ from typing import Any
 
 from app.core.paths import chroma_dir
 
+_COLLECTION_NAME = "personal_kb"
+
 
 class ChromaVectorStore:
     def __init__(self) -> None:
         self.persist_dir = chroma_dir()
         self.persist_dir.mkdir(parents=True, exist_ok=True)
         self.client = self._create_client()
-        self.collection = self.client.get_or_create_collection("personal_kb")
+        self.collection = self.client.get_or_create_collection(_COLLECTION_NAME)
 
     def _create_client(self) -> Any:
         try:
@@ -53,6 +55,15 @@ class ChromaVectorStore:
             where=where,
             include=["documents", "metadatas", "distances"],
         )
+
+    def reset(self) -> None:
+        try:
+            self.client.delete_collection(_COLLECTION_NAME)
+        except Exception as exc:  # noqa: BLE001 - Chroma raises provider-specific not-found errors.
+            message = str(exc).lower()
+            if "not found" not in message and "does not exist" not in message:
+                raise
+        self.collection = self.client.get_or_create_collection(_COLLECTION_NAME)
 
     def count(self) -> int:
         return self.collection.count()

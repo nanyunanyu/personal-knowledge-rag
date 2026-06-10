@@ -2,7 +2,7 @@
 
 简体中文 | [English](./README.en.md)
 
-一个本地运行的 RAG 工作台：索引你的个人文档、调试检索过程，并基于证据进行带引用的问答。所有数据都留在本地，不上传到云端。
+一个本地运行的 RAG 工作台：索引你的个人文档、调试检索过程，并基于证据进行带引用的问答。默认本地优先；如果配置在线 embedding 或 LLM，相关请求会发送到对应服务商。
 
 ## 功能特性
 
@@ -10,11 +10,11 @@
 - **检索调试**：在调整提示词和答案生成前，直接查看向量索引返回的证据片段与相似度。
 - **带引用问答**：围绕已索引的知识库提问，回答附带来源引用。
 - **评估**：追踪检索质量与基于证据回答的回归变化（规划中）。
-- **本地优先**：基于 ChromaDB 持久化向量存储，使用本地 embedding 模型，数据不出本机。
+- **本地优先，可选在线向量化**：基于 ChromaDB 持久化向量存储；默认使用本地 embedding，也可切到百炼等 OpenAI 兼容 embedding 服务。
 
 ## 技术栈
 
-- **后端**：FastAPI、ChromaDB、sentence-transformers（BGE 中文 embedding）、PyMuPDF
+- **后端**：FastAPI、ChromaDB、sentence-transformers / OpenAI-compatible embedding、PyMuPDF、OpenAI SDK
 - **前端**：React 18、Vite、TypeScript、TanStack Query、Zustand
 - **LLM**：兼容 OpenAI 接口的任意服务（通过 `.env` 配置）
 
@@ -67,14 +67,21 @@ APP_HOST=127.0.0.1
 APP_PORT=8000
 FRONTEND_DEV_ORIGIN=http://127.0.0.1:5173
 
-# Embedding 模型（本地 sentence-transformers）
+# Embedding 模型
+# 本地：sentence_transformers + BAAI/bge-large-zh-v1.5
+# 百炼：dashscope + text-embedding-v3
+EMBEDDING_PROVIDER=sentence_transformers
 EMBEDDING_MODEL=BAAI/bge-large-zh-v1.5
+EMBEDDING_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+EMBEDDING_API_KEY=your-dashscope-api-key
+# EMBEDDING_DIMENSIONS=1024
+EMBEDDING_BATCH_SIZE=10
 EMBEDDING_FALLBACK_MODEL=BAAI/bge-base-zh-v1.5
 
 # LLM（兼容 OpenAI 接口）
 MODEL=gpt-4o
 BASE_URL=https://api.example.com/v1
-API_KEY=your-api-key
+API_KEY=your-llm-api-key
 
 # 检索与分块
 CHUNK_SIZE=800
@@ -85,7 +92,7 @@ RERANK_ENABLED=false
 
 后端通过 `dotenv.load_dotenv()` 加载 `.env`，并由 `pydantic-settings` 读取配置。
 
-> 注意：不要把真实的 `API_KEY` 提交到版本库。`.env` 已被 `.gitignore` 忽略。
+> 注意：不要把真实的 `API_KEY` 或 `EMBEDDING_API_KEY` 提交到版本库。`.env` 已被 `.gitignore` 忽略。切换 `EMBEDDING_PROVIDER`、`EMBEDDING_MODEL` 或 `EMBEDDING_DIMENSIONS` 后，需要重建索引。
 
 ## 接口概览
 

@@ -1,7 +1,7 @@
 """一次性索引构建脚本：逐文件解析、分批 embedding、实时进度打印。
 
-复用项目现有的解析/分块/向量库/manifest 逻辑，只是把 embedding 改成
-分批进行并打印进度，便于在 CPU 上观察推进、确认未卡死。
+复用项目现有的解析、分块、向量库和 manifest 逻辑，只是把 embedding
+改成分批进行并打印进度，便于观察推进、确认未卡死。
 """
 import sys
 import time
@@ -38,13 +38,14 @@ def main() -> int:
     try:
         device = str(next(embedding_service.model.parameters()).device)
     except Exception:  # noqa: BLE001
-        device = "unknown"
-    log(f"模型就绪: {settings.embedding_model}  device={device}  ({time.time() - t0:.1f}s)")
+        device = "remote" if embedding_service.provider != "sentence_transformers" else "unknown"
+    log(
+        f"模型就绪: {embedding_service.identity}  device={device}  "
+        f"({time.time() - t0:.1f}s)"
+    )
 
-    # 全量重建：清空旧向量与 manifest
-    old_ids = [cid for entry in manifest.documents.values() for cid in entry.get("chunk_ids", [])]
-    if old_ids:
-        vector_store.delete_ids(old_ids)
+    active_embedding_identity = embedding_service.identity
+    vector_store.reset()
     manifest.data = {"version": 1, "documents": {}}
 
     paths = discover_documents()
@@ -86,6 +87,9 @@ def main() -> int:
                                 "file_hash": file_hash,
                                 "content_hash": content_hash,
                                 "embedding_model": settings.embedding_model,
+                                "embedding_provider": embedding_service.provider,
+                                "embedding_identity": active_embedding_identity,
+                                "embedding_dimensions": embedding_service.dimensions or 0,
                             },
                         }
                     )
@@ -116,6 +120,9 @@ def main() -> int:
                     "chunk_ids": [r["id"] for r in rows],
                     "chunk_count": n,
                     "embedding_model": settings.embedding_model,
+                    "embedding_provider": embedding_service.provider,
+                    "embedding_identity": active_embedding_identity,
+                    "embedding_dimensions": embedding_service.dimensions or 0,
                     "chunk_size": settings.chunk_size,
                     "chunk_overlap": settings.chunk_overlap,
                     "error": None,
@@ -134,6 +141,9 @@ def main() -> int:
                     "chunk_ids": [],
                     "chunk_count": 0,
                     "embedding_model": settings.embedding_model,
+                    "embedding_provider": embedding_service.provider,
+                    "embedding_identity": active_embedding_identity,
+                    "embedding_dimensions": embedding_service.dimensions or 0,
                     "error": str(exc),
                 },
             )

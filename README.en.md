@@ -2,7 +2,7 @@
 
 [简体中文](./README.md) | English
 
-A local-first RAG workbench for indexing your personal documents, debugging retrieval, and asking grounded questions with citations. All data stays on your machine.
+A local-first RAG workbench for indexing your personal documents, debugging retrieval, and asking grounded questions with citations. It defaults to local-first behavior; if online embeddings or LLMs are configured, the relevant requests are sent to those providers.
 
 ## Features
 
@@ -10,11 +10,11 @@ A local-first RAG workbench for indexing your personal documents, debugging retr
 - **Retrieval debugging**: Inspect the evidence chunks and similarity scores returned by the vector index before tuning prompts or answer generation.
 - **Grounded chat**: Ask questions against your indexed knowledge base, with answers backed by source citations.
 - **Evaluation**: Track retrieval quality and grounded-answer regressions (planned).
-- **Local-first**: Persistent vector store via ChromaDB with local embedding models — data never leaves your machine.
+- **Local-first with optional online embeddings**: Persistent vector store via ChromaDB; local embeddings by default, with OpenAI-compatible embedding providers such as Alibaba Cloud Bailian supported through configuration.
 
 ## Tech Stack
 
-- **Backend**: FastAPI, ChromaDB, sentence-transformers (BGE Chinese embeddings), PyMuPDF
+- **Backend**: FastAPI, ChromaDB, sentence-transformers / OpenAI-compatible embeddings, PyMuPDF, OpenAI SDK
 - **Frontend**: React 18, Vite, TypeScript, TanStack Query, Zustand
 - **LLM**: Any OpenAI-compatible endpoint (configured via `.env`)
 
@@ -67,14 +67,21 @@ APP_HOST=127.0.0.1
 APP_PORT=8000
 FRONTEND_DEV_ORIGIN=http://127.0.0.1:5173
 
-# Embedding model (local sentence-transformers)
+# Embedding model
+# Local: sentence_transformers + BAAI/bge-large-zh-v1.5
+# Bailian: dashscope + text-embedding-v3
+EMBEDDING_PROVIDER=sentence_transformers
 EMBEDDING_MODEL=BAAI/bge-large-zh-v1.5
+EMBEDDING_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+EMBEDDING_API_KEY=your-dashscope-api-key
+# EMBEDDING_DIMENSIONS=1024
+EMBEDDING_BATCH_SIZE=10
 EMBEDDING_FALLBACK_MODEL=BAAI/bge-base-zh-v1.5
 
 # LLM (OpenAI-compatible)
 MODEL=gpt-4o
 BASE_URL=https://api.example.com/v1
-API_KEY=your-api-key
+API_KEY=your-llm-api-key
 
 # Retrieval & chunking
 CHUNK_SIZE=800
@@ -85,7 +92,7 @@ RERANK_ENABLED=false
 
 The backend loads `.env` via `dotenv.load_dotenv()` and reads values through `pydantic-settings`.
 
-> Note: never commit a real `API_KEY`. `.env` is already in `.gitignore`.
+> Note: never commit a real `API_KEY` or `EMBEDDING_API_KEY`. `.env` is already in `.gitignore`. Rebuild the index after changing `EMBEDDING_PROVIDER`, `EMBEDDING_MODEL`, or `EMBEDDING_DIMENSIONS`.
 
 ## API Overview
 

@@ -3,7 +3,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from dotenv import load_dotenv
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -27,6 +27,27 @@ class Settings(BaseSettings):
     embedding_provider: str = "sentence_transformers"
     embedding_model: str = "BAAI/bge-large-zh-v1.5"
     embedding_fallback_model: str = "BAAI/bge-base-zh-v1.5"
+    embedding_base_url: str = Field(
+        default_factory=lambda: os.getenv(
+            "EMBEDDING_BASE_URL",
+            "https://dashscope.aliyuncs.com/compatible-mode/v1",
+        )
+    )
+    embedding_api_key: str = Field(
+        default_factory=lambda: os.getenv(
+            "EMBEDDING_API_KEY",
+            os.getenv("DASHSCOPE_API_KEY", ""),
+        )
+    )
+    embedding_dimensions: int | None = None
+    embedding_batch_size: int = 10
+
+    @field_validator("embedding_dimensions", mode="before")
+    @classmethod
+    def blank_embedding_dimensions(cls, value: object) -> object:
+        if value == "":
+            return None
+        return value
 
     llm_provider: str = "openai"
     model: str = Field(default_factory=lambda: os.getenv("MODEL", "gpt-4o"))
