@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChartNoAxesColumn, FileText, MessageSquareText, Moon, Search, Settings, ShieldCheck, Sun } from "lucide-react";
 
-import { getIndexStatus, listDocuments } from "../../api/client";
+import { getIndexStatus, getRuntimeConfig, listDocuments } from "../../api/client";
 import { useAuthStore } from "../../stores/authStore";
 import { ChatPage } from "../../pages/ChatPage";
 import { AdminPage } from "../../pages/AdminPage";
@@ -242,6 +242,16 @@ function PreferenceToggle({
 }
 
 function SettingsPanel({ copy }: { copy: SettingsCopy }) {
+  const { data, isError, isLoading } = useQuery({
+    queryKey: ["runtime-config"],
+    queryFn: getRuntimeConfig,
+    retry: 1
+  });
+  const fallback = isLoading ? copy.loading : copy.unavailable;
+  const embeddingValue = data
+    ? `${data.embedding_provider} / ${data.embedding_model}${data.embedding_dimensions ? ` (${data.embedding_dimensions})` : ""}`
+    : fallback;
+
   return (
     <section className="surface page-card">
       <p className="eyebrow">{copy.eyebrow}</p>
@@ -250,19 +260,19 @@ function SettingsPanel({ copy }: { copy: SettingsCopy }) {
       <div className="settings-grid">
         <div>
           <span>{copy.embedding}</span>
-          <strong>BAAI/bge-large-zh-v1.5</strong>
+          <strong>{isError ? copy.unavailable : embeddingValue}</strong>
         </div>
         <div>
           <span>{copy.retrieverK}</span>
-          <strong>5</strong>
+          <strong>{data ? data.retriever_k : fallback}</strong>
         </div>
         <div>
           <span>{copy.chunk}</span>
-          <strong>800 / 100</strong>
+          <strong>{data ? `${data.chunk_size} / ${data.chunk_overlap}` : fallback}</strong>
         </div>
         <div>
           <span>{copy.vectorStore}</span>
-          <strong>ChromaDB</strong>
+          <strong>{data ? data.vector_store : fallback}</strong>
         </div>
       </div>
     </section>

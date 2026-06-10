@@ -6,6 +6,16 @@ export type HealthResponse = {
   environment: string;
 };
 
+export type RuntimeConfigResponse = {
+  embedding_provider: string;
+  embedding_model: string;
+  embedding_dimensions?: number | null;
+  retriever_k: number;
+  chunk_size: number;
+  chunk_overlap: number;
+  vector_store: string;
+};
+
 export type DocumentRecord = {
   document_id: string;
   source_path: string;
@@ -108,6 +118,10 @@ export function loginAdmin(username: string, password: string): Promise<LoginRes
 
 export function getHealth(): Promise<HealthResponse> {
   return requestJson<HealthResponse>("/api/health");
+}
+
+export function getRuntimeConfig(): Promise<RuntimeConfigResponse> {
+  return requestJson<RuntimeConfigResponse>("/api/runtime-config");
 }
 
 export function listDocuments(): Promise<DocumentListResponse> {

@@ -8,6 +8,7 @@ from app.api.routes import (
     health_router,
     index_router,
     retrieval_router,
+    runtime_config_router,
 )
 from app.core.config import settings
 
@@ -28,6 +29,7 @@ def create_app() -> FastAPI:
     app.include_router(documents_router, prefix="/api")
     app.include_router(index_router, prefix="/api")
     app.include_router(retrieval_router, prefix="/api")
+    app.include_router(runtime_config_router, prefix="/api")
     app.include_router(chat_router, prefix="/api")
     return app
 

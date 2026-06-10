@@ -204,7 +204,9 @@ export const appCopy = {
       embedding: "向量模型",
       retrieverK: "检索 K",
       chunk: "切块",
-      vectorStore: "向量库"
+      vectorStore: "向量库",
+      loading: "读取中...",
+      unavailable: "暂不可用"
     },
     admin: {
       loginEyebrow: "管理员",
@@ -411,7 +413,9 @@ export const appCopy = {
       embedding: "Embedding",
       retrieverK: "Retriever K",
       chunk: "Chunk",
-      vectorStore: "Vector store"
+      vectorStore: "Vector store",
+      loading: "Loading...",
+      unavailable: "Unavailable"
     },
     admin: {
       loginEyebrow: "Administrator",

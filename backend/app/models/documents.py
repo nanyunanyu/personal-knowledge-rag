@@ -37,6 +37,16 @@ class IndexBuildResponse(IndexStatusResponse):
     deleted_documents: int = 0
 
 
+class RuntimeConfigResponse(BaseModel):
+    embedding_provider: str
+    embedding_model: str
+    embedding_dimensions: int | None = None
+    retriever_k: int
+    chunk_size: int
+    chunk_overlap: int
+    vector_store: str = "ChromaDB"
+
+
 class RetrievalRequest(BaseModel):
     query: str
     top_k: int = Field(default=5, ge=1, le=20)
